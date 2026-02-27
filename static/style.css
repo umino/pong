@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+body {
+    @apply bg-pong-bg text-pong-ball font-press-start overflow-hidden flex flex-col items-center justify-center min-h-screen;
+}
+
+canvas {
+    @apply border-4 border-pong-paddle rounded shadow-2xl shadow-pong-paddle/20;
+    image-rendering: pixelated;
+}
+
+.game-container {
+    @apply relative flex flex-col items-center;
+}
+
+.hud {
+    @apply absolute top-4 w-full flex justify-between px-8 text-xl;
+}
+
+.instructions {
+    @apply mt-8 text-sm text-pong-paddle/60 animate-pulse text-center leading-relaxed;
+}
+
+.modal {
+    @apply absolute inset-0 bg-pong-bg/80 backdrop-blur-sm flex flex-col items-center justify-center hidden;
+}
+
+.modal.active {
+    @apply flex;
+}
+
+.btn {
+    @apply px-6 py-2 bg-pong-paddle text-pong-bg rounded hover:bg-pong-ball transition-colors mt-4 uppercase text-xs;
+}

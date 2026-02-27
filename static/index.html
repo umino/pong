@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Pong - Wall Drubbing</title>
+    <!-- Tailwind via CDN for development simplicity, though we have the config ready -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'pong-bg': '#0f172a',
+                        'pong-paddle': '#38bdf8',
+                        'pong-ball': '#f8fafc',
+                    },
+                    fontFamily: {
+                        'press-start': ['"Press Start 2P"', 'cursive'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @tailwind base;
+        @tailwind components;
+        @tailwind utilities;
+
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            @apply bg-pong-bg text-pong-ball font-press-start overflow-hidden flex flex-col items-center justify-center min-h-screen;
+        }
+
+        canvas {
+            @apply border-4 border-pong-paddle rounded shadow-2xl shadow-pong-paddle/20;
+            image-rendering: pixelated;
+            background-color: #0f172a;
+        }
+
+        .game-container {
+            @apply relative flex flex-col items-center;
+        }
+
+        .hud {
+            @apply absolute top-4 w-full flex justify-between px-8 text-xl;
+        }
+
+        .instructions {
+            @apply mt-8 text-sm text-pong-paddle/60 animate-pulse text-center leading-relaxed;
+        }
+
+        .modal {
+            @apply absolute inset-0 bg-pong-bg/80 backdrop-blur-sm flex flex-col items-center justify-center hidden;
+        }
+
+        .modal.active {
+            @apply flex;
+        }
+
+        .btn {
+            @apply px-6 py-2 bg-pong-paddle text-pong-bg rounded hover:bg-pong-ball transition-colors mt-4 uppercase text-xs;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="game-container">
+        <div class="hud">
+            <div id="score">SCORE: 00</div>
+            <div id="high-score">BEST: 00</div>
+        </div>
+
+        <canvas id="pong" width="800" height="400"></canvas>
+
+        <div id="start-modal" class="modal active">
+            <h1 class="text-4xl mb-8">PONG</h1>
+            <p class="text-sm text-pong-paddle">WALL DRUBBING MODE</p>
+            <p class="mt-8">PRESS [SPACE] TO START</p>
+            <p class="mt-2 text-[10px] opacity-50">ARROWS TO MOVE</p>
+        </div>
+
+        <div id="pause-modal" class="modal">
+            <h2 class="text-3xl mb-8">PAUSED</h2>
+            <p>PRESS [SPACE] TO RESUME</p>
+            <p class="mt-4 text-xs opacity-50">OR [ENTER] TO RESTART</p>
+        </div>
+
+        <div id="game-over-modal" class="modal">
+            <h2 class="text-3xl mb-4 text-red-500">GAME OVER</h2>
+            <div id="final-score" class="text-xl mb-8">SCORE: 0</div>
+            <p>PRESS [ENTER] TO RESTART</p>
+            <button id="exit-btn" class="btn">EXIT GAME</button>
+        </div>
+
+        <div class="instructions">
+            [SPACE] PAUSE/RESUME | [ENTER] RESTART | [↑/↓] MOVE<br>
+            [ESC] EXIT
+        </div>
+    </div>
+
+    <script src="/static/pong.js"></script>
+</body>
+
+</html>
