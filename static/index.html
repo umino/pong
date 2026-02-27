@@ -69,16 +69,29 @@
 <body>
     <div class="game-container">
         <div class="hud">
-            <div id="score">SCORE: 00</div>
-            <div id="high-score">BEST: 00</div>
+            <div id="player-score" class="flex flex-col items-center">
+                <span id="player-label" class="text-[10px] opacity-60 mb-1">PLAYER</span>
+                <span id="score-val">00</span>
+            </div>
+            <div id="com-score-container" class="flex flex-col items-center hidden">
+                <span class="text-[10px] opacity-60 mb-1">COM</span>
+                <span id="com-score-val">00</span>
+            </div>
+            <div id="high-score-container" class="flex flex-col items-center">
+                <span class="text-[10px] opacity-60 mb-1">BEST</span>
+                <span id="high-score-val">00</span>
+            </div>
         </div>
 
         <canvas id="pong" width="800" height="400"></canvas>
 
         <div id="start-modal" class="modal active">
             <h1 class="text-4xl mb-8">PONG</h1>
-            <p class="text-sm text-pong-paddle">WALL DRUBBING MODE</p>
-            <p class="mt-8">PRESS [SPACE] TO START</p>
+            <div class="flex flex-col gap-4">
+                <button id="mode-wall-btn" class="btn !mt-0 !bg-pong-ball !text-pong-bg">WALL DRUBBING</button>
+                <button id="mode-com-btn" class="btn !mt-0">COM BATTLE</button>
+            </div>
+            <p class="mt-8 text-[10px] text-pong-paddle">PRESS [SPACE] TO START SELECTED MODE</p>
             <p class="mt-2 text-[10px] opacity-50">ARROWS TO MOVE</p>
         </div>
 
