@@ -331,28 +331,45 @@ const levelContainer = document.getElementById('level-container');
 const levelVal = document.getElementById('level-val');
 const levelClearModal = document.getElementById('level-clear-modal');
 const finalWinModal = document.getElementById('final-win-modal');
+const modePvPBtn = document.getElementById('mode-pvp-btn');
+const comLabel = document.getElementById('com-label');
 const nextStageMsg = document.getElementById('next-stage-msg');
 
 highScoreVal.innerText = highScore.toString().padStart(2, '0');
 
 modeWallBtn.addEventListener('click', () => setMode('wall'));
 modeComBtn.addEventListener('click', () => setMode('com'));
+modePvPBtn.addEventListener('click', () => setMode('pvp'));
 
 function setMode(mode) {
     gameMode = mode;
     if (mode === 'wall') {
         modeWallBtn.classList.add('!bg-pong-ball', '!text-pong-bg');
         modeComBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
+        modePvPBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
         comScoreContainer.classList.add('hidden');
         highScoreContainer.classList.remove('hidden');
+        levelContainer.classList.add('hidden');
         playerLabel.innerText = "PLAYER";
-    } else {
+    } else if (mode === 'com') {
         modeComBtn.classList.add('!bg-pong-ball', '!text-pong-bg');
         modeWallBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
+        modePvPBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
         comScoreContainer.classList.remove('hidden');
         highScoreContainer.classList.add('hidden');
         levelContainer.classList.remove('hidden');
         playerLabel.innerText = "YOU";
+        comLabel.innerText = "COM";
+    } else if (mode === 'pvp') {
+        modePvPBtn.classList.add('!bg-pong-ball', '!text-pong-bg');
+        modeWallBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
+        modeComBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
+        comScoreContainer.classList.remove('hidden');
+        highScoreContainer.classList.add('hidden');
+        levelContainer.classList.add('hidden');
+        playerLabel.innerText = "PLAYER 1";
+        comLabel.innerText = "PLAYER 2";
+        COM_COLOR = '#22d3ee'; // Stage 5 color for Player 2
     }
 }
 
@@ -361,7 +378,7 @@ const keys = {};
 
 window.addEventListener('keydown', e => {
     // Prevent scrolling for control keys
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'KeyW', 'KeyS'].includes(e.code)) {
         e.preventDefault();
     }
 
@@ -373,6 +390,8 @@ window.addEventListener('keydown', e => {
             startGame();
         } else if (gameRunning && !gameOver) {
             togglePause();
+        } else if (gameOver) {
+            resetGame();
         }
     }
 
@@ -568,7 +587,7 @@ function draw() {
 
     // Draw paddles
     drawRect(paddle.x, paddle.y, paddle.width, paddle.height, '#38bdf8');
-    if (gameMode === 'com') {
+    if (gameMode === 'com' || gameMode === 'pvp') {
         drawRect(comPaddle.x, comPaddle.y, comPaddle.width, comPaddle.height, COM_COLOR);
     }
 
@@ -605,11 +624,29 @@ function update() {
     }
 
     // Paddle movement
-    if (keys['ArrowUp'] && paddle.y > 0) {
-        paddle.y -= PADDLE_SPEED;
+    if ((keys['ArrowUp'] || (gameMode !== 'pvp' && keys['KeyW'])) && (gameMode === 'pvp' ? comPaddle.y : paddle.y) > 0) {
+        if (gameMode === 'pvp') {
+            comPaddle.y -= PADDLE_SPEED;
+        } else {
+            paddle.y -= PADDLE_SPEED;
+        }
     }
-    if (keys['ArrowDown'] && paddle.y < canvas.height - paddle.height) {
-        paddle.y += PADDLE_SPEED;
+    if ((keys['ArrowDown'] || (gameMode !== 'pvp' && keys['KeyS'])) && (gameMode === 'pvp' ? comPaddle.y : paddle.y) < canvas.height - (gameMode === 'pvp' ? comPaddle.height : paddle.height)) {
+        if (gameMode === 'pvp') {
+            comPaddle.y += PADDLE_SPEED;
+        } else {
+            paddle.y += PADDLE_SPEED;
+        }
+    }
+
+    // Player 1 (W/S) for PvP
+    if (gameMode === 'pvp') {
+        if (keys['KeyW'] && paddle.y > 0) {
+            paddle.y -= PADDLE_SPEED;
+        }
+        if (keys['KeyS'] && paddle.y < canvas.height - paddle.height) {
+            paddle.y += PADDLE_SPEED;
+        }
     }
 
     // COM AI Logic
@@ -685,7 +722,7 @@ function update() {
             score++; // Player point when COM misses
             updateScore();
             audio.playScore();
-            if (!gameOver) resetBall('com'); // Send to COM
+            if (!gameOver) resetBall('player'); // Send towards Player (who scored)
         }
     }
 
@@ -729,7 +766,7 @@ function update() {
             comScore++; // COM point when Player misses
             updateScore();
             audio.playScore();
-            if (!gameOver) resetBall('player'); // Send to Player
+            if (!gameOver) resetBall('com'); // Send towards COM (who scored)
         }
     }
 }
@@ -766,6 +803,12 @@ function endGame() {
         gameOverModal.querySelector('h2').innerText = "GAME OVER";
         gameOverModal.querySelector('h2').classList.remove('text-green-500');
         gameOverModal.querySelector('h2').classList.add('text-red-500');
+    } else if (gameMode === 'pvp') {
+        const win1 = score >= WIN_SCORE;
+        gameOverModal.querySelector('h2').innerText = win1 ? "PLAYER 1 WIN!" : "PLAYER 2 WIN!";
+        gameOverModal.querySelector('h2').classList.remove('text-red-500', 'text-green-500');
+        gameOverModal.querySelector('h2').classList.add('text-green-500');
+        finalScoreElement.innerText = `${score} - ${comScore}`;
     } else {
         const win = score > comScore;
         gameOverModal.querySelector('h2').innerText = win ? "YOU WIN!" : "YOU LOSE!";
