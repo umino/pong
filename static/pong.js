@@ -7,7 +7,7 @@ const PADDLE_HEIGHT = 80;
 const BALL_SIZE = 10;
 const PADDLE_SPEED = 8;
 const INITIAL_BALL_SPEED = 4;
-const SPEED_INCREMENT = 0.2;
+const SPEED_INCREMENT = 0.4;
 const WIN_SCORE = 5;
 const ROUND_DELAY_FRAMES = 60; // Approx 1 second
 
@@ -19,12 +19,26 @@ let gameMode = 'wall'; // 'wall' or 'com'
 let gameRunning = false;
 let gamePaused = false;
 let gameOver = false;
+let isTransitioning = false;
 
-// AI Parameters
-const COM_SPEED = 6;
-const COM_REACTION_DELAY = 10; // Frames of delay
-const COM_DECISION_CYCLE = 15; // Decisions every N frames
-const COM_FOV = 0.6; // Reacts when ball is at 60% of width
+// Gauntlet Levels
+const COM_LEVELS = [
+    { speed: 6, delay: 10, cycle: 15, fov: 0.6, color: '#f87171' },
+    { speed: 7, delay: 8, cycle: 12, fov: 0.7, color: '#fb923c' },
+    { speed: 8, delay: 6, cycle: 10, fov: 0.8, color: '#fbbf24' },
+    { speed: 9, delay: 4, cycle: 8, fov: 0.9, color: '#a3e635' },
+    { speed: 10, delay: 2, cycle: 5, fov: 1.0, color: '#22d3ee' }
+];
+
+let currentLevel = 0;
+
+// AI Parameters (initialized to Level 0)
+let COM_SPEED = COM_LEVELS[0].speed;
+let COM_REACTION_DELAY = COM_LEVELS[0].delay;
+let COM_DECISION_CYCLE = COM_LEVELS[0].cycle;
+let COM_FOV = COM_LEVELS[0].fov;
+let COM_COLOR = COM_LEVELS[0].color;
+
 let frameCount = 0;
 let comTargetY = canvas.height / 2;
 let reactionQueue = [];
@@ -69,6 +83,11 @@ const exitBtn = document.getElementById('exit-btn');
 const modeWallBtn = document.getElementById('mode-wall-btn');
 const modeComBtn = document.getElementById('mode-com-btn');
 const highScoreContainer = document.getElementById('high-score-container');
+const levelContainer = document.getElementById('level-container');
+const levelVal = document.getElementById('level-val');
+const levelClearModal = document.getElementById('level-clear-modal');
+const finalWinModal = document.getElementById('final-win-modal');
+const nextStageMsg = document.getElementById('next-stage-msg');
 
 highScoreVal.innerText = highScore.toString().padStart(2, '0');
 
@@ -88,6 +107,7 @@ function setMode(mode) {
         modeWallBtn.classList.remove('!bg-pong-ball', '!text-pong-bg');
         comScoreContainer.classList.remove('hidden');
         highScoreContainer.classList.add('hidden');
+        levelContainer.classList.remove('hidden');
         playerLabel.innerText = "YOU";
     }
 }
@@ -113,8 +133,11 @@ window.addEventListener('keydown', e => {
     }
 
     if (e.code === 'Enter') {
-        if (gameOver || gamePaused) {
+        if (gameOver || gamePaused || finalWinModal.classList.contains('active')) {
             resetGame();
+            if (finalWinModal.classList.contains('active')) {
+                exitGame(); // Return to menu if from final win
+            }
         }
     }
 
@@ -158,6 +181,11 @@ function resetGame() {
     paddle.y = canvas.height / 2 - PADDLE_HEIGHT / 2;
     comPaddle.y = canvas.height / 2 - PADDLE_HEIGHT / 2;
 
+    if (gameMode === 'com') {
+        currentLevel = 0;
+        updateLevelParams();
+    }
+
     reactionQueue = [];
     frameCount = 0;
 
@@ -168,8 +196,20 @@ function resetGame() {
     gameOverModal.classList.remove('active');
     pauseModal.classList.remove('active');
     startModal.classList.remove('active');
+    levelClearModal.classList.remove('active');
+    finalWinModal.classList.remove('active');
 
     animate();
+}
+
+function updateLevelParams() {
+    const params = COM_LEVELS[currentLevel];
+    COM_SPEED = params.speed;
+    COM_REACTION_DELAY = params.delay;
+    COM_DECISION_CYCLE = params.cycle;
+    COM_FOV = params.fov;
+    COM_COLOR = params.color;
+    levelVal.innerText = `${currentLevel + 1}/5`;
 }
 
 function exitGame() {
@@ -198,9 +238,45 @@ function updateScore() {
         }
     } else {
         if (score >= WIN_SCORE || comScore >= WIN_SCORE) {
-            endGame();
+            if (gameMode === 'com' && score >= WIN_SCORE) {
+                if (currentLevel < COM_LEVELS.length - 1) {
+                    advanceLevel();
+                } else {
+                    showFinalVictory();
+                }
+            } else {
+                endGame();
+            }
         }
     }
+}
+
+function advanceLevel() {
+    isTransitioning = true;
+    levelClearModal.classList.add('active');
+    nextStageMsg.innerText = `READY FOR STAGE ${currentLevel + 2}?`;
+
+    setTimeout(() => {
+        currentLevel++;
+        updateLevelParams();
+        score = 0;
+        comScore = 0;
+        updateScore();
+        resetBall();
+        levelClearModal.classList.remove('active');
+        isTransitioning = false;
+        animate();
+    }, 3000);
+}
+
+function showFinalVictory() {
+    isTransitioning = true;
+    finalWinModal.classList.add('active');
+
+    // Auto-return to menu after 5s or wait for Enter
+    setTimeout(() => {
+        // We don't auto-reset, let user enjoy the screen
+    }, 5000);
 }
 
 function drawRect(x, y, w, h, color) {
@@ -235,7 +311,7 @@ function draw() {
     // Draw paddles
     drawRect(paddle.x, paddle.y, paddle.width, paddle.height, '#38bdf8');
     if (gameMode === 'com') {
-        drawRect(comPaddle.x, comPaddle.y, comPaddle.width, comPaddle.height, '#f87171'); // COM is reddish
+        drawRect(comPaddle.x, comPaddle.y, comPaddle.width, comPaddle.height, COM_COLOR);
     }
 
     // Draw ball
@@ -415,7 +491,7 @@ function endGame() {
 }
 
 function animate() {
-    if (!gameRunning || gamePaused || gameOver) return;
+    if (!gameRunning || gamePaused || gameOver || isTransitioning) return;
 
     update();
     draw();

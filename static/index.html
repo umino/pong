@@ -73,6 +73,10 @@
                 <span id="player-label" class="text-[10px] opacity-60 mb-1">PLAYER</span>
                 <span id="score-val">00</span>
             </div>
+            <div id="level-container" class="flex flex-col items-center hidden">
+                <span class="text-[10px] opacity-60 mb-1">STAGE</span>
+                <span id="level-val">1/5</span>
+            </div>
             <div id="com-score-container" class="flex flex-col items-center hidden">
                 <span class="text-[10px] opacity-60 mb-1">COM</span>
                 <span id="com-score-val">00</span>
@@ -106,6 +110,17 @@
             <div id="final-score" class="text-xl mb-8">SCORE: 0</div>
             <p>PRESS [ENTER] TO RESTART</p>
             <button id="exit-btn" class="btn">EXIT GAME</button>
+        </div>
+
+        <div id="level-clear-modal" class="modal">
+            <h2 class="text-3xl mb-4 text-green-400">STAGE CLEAR!</h2>
+            <p id="next-stage-msg" class="text-sm">NEXT OPPONENT ARRIVING...</p>
+        </div>
+
+        <div id="final-win-modal" class="modal">
+            <h1 class="text-3xl mb-4 text-yellow-400">CONGRATULATIONS!</h1>
+            <p class="text-lg">最終勝利者はあなただ！</p>
+            <p class="mt-8 text-xs opacity-50">PRESS [ENTER] TO MAIN MENU</p>
         </div>
 
         <div class="instructions">
