@@ -204,7 +204,13 @@ class AudioManager {
             }
         }
 
-        if (isHit) this.playKick(time);
+        if (isHit) {
+            this.playKick(time);
+            // Signal the beat to the game (slight delay approximation)
+            setTimeout(() => {
+                if (gameRunning) bgmPulse = 1.0;
+            }, (time - this.ctx.currentTime) * 1000);
+        }
         if (isClap) this.playClap(time);
     }
 
@@ -253,6 +259,42 @@ const SPEED_INCREMENT = 0.4;
 const WIN_SCORE = 5;
 const ROUND_DELAY_FRAMES = 60; // Approx 1 second
 
+// Particle System
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.size = Math.random() * 3 + 1;
+        this.vx = (Math.random() - 0.5) * 12;
+        this.vy = (Math.random() - 0.5) * 12;
+        this.life = 1.0; // Life starts at 1 and goes to 0
+        this.decay = Math.random() * 0.015 + 0.01;
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life -= this.decay;
+        this.size *= 0.95; // Shrink
+    }
+
+    draw(ctx) {
+        ctx.fillStyle = this.color;
+        ctx.globalAlpha = this.life;
+        ctx.fillRect(this.x, this.y, this.size, this.size);
+        ctx.globalAlpha = 1.0;
+    }
+}
+
+let particles = [];
+
+function createExplosion(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+        particles.push(new Particle(x, y, color));
+    }
+}
+
 // Game state
 let score = 0;
 let comScore = 0;
@@ -288,6 +330,20 @@ let comTargetY = canvas.height / 2;
 let reactionQueue = [];
 let roundDelayTimer = 0;
 let lastScorer = null; // 'player' or 'com'
+let shakeAmount = 0; // Screen shake intensity
+let bgmPulse = 0; // BGM beat pulse (0 to 1)
+let timeScale = 1.0; // Physics time scaling
+
+function triggerShake(intensity) {
+    shakeAmount = intensity;
+}
+
+function triggerSlowMo(duration = 800) {
+    timeScale = 0.2;
+    setTimeout(() => {
+        timeScale = 1.0;
+    }, duration);
+}
 
 // Entities
 const paddle = {
@@ -310,7 +366,8 @@ const ball = {
     radius: BALL_SIZE / 2,
     speed: INITIAL_BALL_SPEED_BASE,
     dx: INITIAL_BALL_SPEED_BASE,
-    dy: INITIAL_BALL_SPEED_BASE
+    dy: INITIAL_BALL_SPEED_BASE,
+    trail: [] // Array to store {x, y} positions
 };
 
 // UI Elements
@@ -570,26 +627,53 @@ function drawCircle(x, y, r, color) {
 }
 
 function draw() {
+    context.save(); // Save state for screen shake
+
+    if (shakeAmount > 0) {
+        const dx = (Math.random() - 0.5) * shakeAmount;
+        const dy = (Math.random() - 0.5) * shakeAmount;
+        context.translate(dx, dy);
+    }
+
     // Clear canvas
-    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.clearRect(-50, -50, canvas.width + 100, canvas.height + 100);
 
     // Draw background
     drawRect(0, 0, canvas.width, canvas.height, '#0f172a');
+
+    // Music Pulse Background Glow
+    if (bgmPulse > 0) {
+        const pulseColor = `rgba(56, 189, 248, ${bgmPulse * 0.1})`;
+        drawRect(0, 0, canvas.width, canvas.height, pulseColor);
+    }
+
+    // Draw particles
+    particles.forEach(p => p.draw(context));
 
     // Draw net
     context.setLineDash([5, 15]);
     context.beginPath();
     context.moveTo(canvas.width / 2, 0);
     context.lineTo(canvas.width / 2, canvas.height);
-    context.strokeStyle = '#38bdf844';
+    const netOpacity = 0.2 + (bgmPulse * 0.5);
+    context.strokeStyle = `rgba(56, 189, 248, ${netOpacity})`;
+    context.lineWidth = 2 + (bgmPulse * 2);
     context.stroke();
     context.setLineDash([]);
+    context.lineWidth = 1;
 
     // Draw paddles
     drawRect(paddle.x, paddle.y, paddle.width, paddle.height, '#38bdf8');
     if (gameMode === 'com' || gameMode === 'pvp') {
         drawRect(comPaddle.x, comPaddle.y, comPaddle.width, comPaddle.height, COM_COLOR);
     }
+
+    // Draw ball trail
+    ball.trail.forEach((pos, index) => {
+        const opacity = (index + 1) / ball.trail.length * 0.3;
+        const size = ball.radius * (index + 1) / ball.trail.length;
+        drawCircle(pos.x, pos.y, size, `rgba(248, 250, 252, ${opacity})`);
+    });
 
     // Draw ball
     if (roundDelayTimer === 0) {
@@ -613,6 +697,8 @@ function draw() {
         context.textAlign = 'center';
         context.fillText('READY', canvas.width / 2, canvas.height / 2 + 30);
     }
+
+    context.restore(); // Restore state after screen shake
 }
 
 function update() {
@@ -623,29 +709,52 @@ function update() {
         return;
     }
 
+    // Update ball trail
+    ball.trail.push({ x: ball.x, y: ball.y });
+    if (ball.trail.length > 12) {
+        ball.trail.shift();
+    }
+
+    // Update particles
+    particles.forEach(p => p.update());
+    particles = particles.filter(p => p.life > 0);
+
+    // Update screen shake
+    if (shakeAmount > 0) {
+        shakeAmount *= 0.9; // Decay
+        if (shakeAmount < 0.1) shakeAmount = 0;
+    }
+
+    // Update BGM Pulse
+    if (bgmPulse > 0) {
+        bgmPulse *= 0.85; // Faster decay for snappiness
+        if (bgmPulse < 0.01) bgmPulse = 0;
+    }
+
     // Paddle movement
+    const currentPaddleSpeed = PADDLE_SPEED * timeScale;
     if ((keys['ArrowUp'] || (gameMode !== 'pvp' && keys['KeyW'])) && (gameMode === 'pvp' ? comPaddle.y : paddle.y) > 0) {
         if (gameMode === 'pvp') {
-            comPaddle.y -= PADDLE_SPEED;
+            comPaddle.y -= currentPaddleSpeed;
         } else {
-            paddle.y -= PADDLE_SPEED;
+            paddle.y -= currentPaddleSpeed;
         }
     }
     if ((keys['ArrowDown'] || (gameMode !== 'pvp' && keys['KeyS'])) && (gameMode === 'pvp' ? comPaddle.y : paddle.y) < canvas.height - (gameMode === 'pvp' ? comPaddle.height : paddle.height)) {
         if (gameMode === 'pvp') {
-            comPaddle.y += PADDLE_SPEED;
+            comPaddle.y += currentPaddleSpeed;
         } else {
-            paddle.y += PADDLE_SPEED;
+            paddle.y += currentPaddleSpeed;
         }
     }
 
     // Player 1 (W/S) for PvP
     if (gameMode === 'pvp') {
         if (keys['KeyW'] && paddle.y > 0) {
-            paddle.y -= PADDLE_SPEED;
+            paddle.y -= currentPaddleSpeed;
         }
         if (keys['KeyS'] && paddle.y < canvas.height - paddle.height) {
-            paddle.y += PADDLE_SPEED;
+            paddle.y += currentPaddleSpeed;
         }
     }
 
@@ -669,18 +778,19 @@ function update() {
 
             // Move COM paddle towards target
             if (Math.abs(comPaddle.y - comTargetY) > COM_SPEED) {
-                comPaddle.y += (comTargetY > comPaddle.y ? 1 : -1) * COM_SPEED;
+                comPaddle.y += (comTargetY > comPaddle.y ? 1 : -1) * COM_SPEED * timeScale;
             }
         }
     }
 
     // Ball movement
-    ball.x += ball.dx;
-    ball.y += ball.dy;
+    ball.x += ball.dx * timeScale;
+    ball.y += ball.dy * timeScale;
 
     // Wall collisions (Top and Bottom)
     if (ball.y + ball.radius > canvas.height || ball.y - ball.radius < 0) {
         ball.dy *= -1;
+        createExplosion(ball.x, ball.y + (ball.y < 0 ? ball.radius : -ball.radius), '#38bdf8', 5);
     }
 
     // Wall/Paddle collision (Right side)
@@ -715,6 +825,8 @@ function update() {
             ball.dy = currentBallSpeed * Math.sin(angleRad);
 
             audio.playPaddleHit(Math.abs(normalizedRelativeIntersectionY));
+            createExplosion(ball.x + ball.radius, ball.y, COM_COLOR, 15);
+            if (Math.abs(normalizedRelativeIntersectionY) > 0.8) triggerShake(10); // Smash shake
         }
 
         // COM Score (Player Misses)
@@ -722,6 +834,9 @@ function update() {
             score++; // Player point when COM misses
             updateScore();
             audio.playScore();
+            createExplosion(ball.x, ball.y, '#f87171', 20);
+            triggerShake(15); // Large score shake
+            triggerSlowMo(800); // Slow mo on goal
             if (!gameOver) resetBall('player'); // Send towards Player (who scored)
         }
     }
@@ -751,6 +866,8 @@ function update() {
         ball.dy = currentBallSpeed * Math.sin(angleRad);
 
         audio.playPaddleHit(Math.abs(normalizedRelativeIntersectionY));
+        createExplosion(ball.x - ball.radius, ball.y, '#38bdf8', 15);
+        if (Math.abs(normalizedRelativeIntersectionY) > 0.8) triggerShake(10); // Smash shake
 
         if (gameMode === 'wall') {
             score++;
@@ -766,6 +883,9 @@ function update() {
             comScore++; // COM point when Player misses
             updateScore();
             audio.playScore();
+            createExplosion(ball.x, ball.y, '#f87171', 20);
+            triggerShake(15); // Large score shake
+            triggerSlowMo(800); // Slow mo on goal
             if (!gameOver) resetBall('com'); // Send towards COM (who scored)
         }
     }
@@ -789,6 +909,7 @@ function resetBall(target) {
     }
 
     ball.dy = currentBallSpeed * (Math.random() > 0.5 ? 1 : -1);
+    ball.trail = []; // Clear trail on reset
     reactionQueue = [];
     roundDelayTimer = ROUND_DELAY_FRAMES;
     audio.playNewBall();
