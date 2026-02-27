@@ -6,7 +6,7 @@ const PADDLE_WIDTH = 10;
 const PADDLE_HEIGHT = 80;
 const BALL_SIZE = 10;
 const PADDLE_SPEED = 8;
-const INITIAL_BALL_SPEED = 4;
+const INITIAL_BALL_SPEED_BASE = 4;
 const SPEED_INCREMENT = 0.4;
 const WIN_SCORE = 5;
 const ROUND_DELAY_FRAMES = 60; // Approx 1 second
@@ -31,6 +31,8 @@ const COM_LEVELS = [
 ];
 
 let currentLevel = 0;
+let baseSpeed = INITIAL_BALL_SPEED_BASE;
+let currentBallSpeed = baseSpeed;
 
 // AI Parameters (initialized to Level 0)
 let COM_SPEED = COM_LEVELS[0].speed;
@@ -64,9 +66,9 @@ const ball = {
     x: canvas.width / 2,
     y: canvas.height / 2,
     radius: BALL_SIZE / 2,
-    speed: INITIAL_BALL_SPEED,
-    dx: INITIAL_BALL_SPEED,
-    dy: INITIAL_BALL_SPEED
+    speed: INITIAL_BALL_SPEED_BASE,
+    dx: INITIAL_BALL_SPEED_BASE,
+    dy: INITIAL_BALL_SPEED_BASE
 };
 
 // UI Elements
@@ -155,6 +157,7 @@ exitBtn.addEventListener('click', exitGame);
 function startGame() {
     gameRunning = true;
     startModal.classList.remove('active');
+    resetBall(); // Ensure everything is initialized
     animate();
 }
 
@@ -172,11 +175,16 @@ function resetGame() {
     score = 0;
     comScore = 0;
     updateScore();
+
+    // Initial speed for the level (Stage 1: 4 -> Stage 5: 6)
+    baseSpeed = INITIAL_BALL_SPEED_BASE + (currentLevel * 0.5);
+    currentBallSpeed = baseSpeed;
+
     ball.x = canvas.width / 2;
     ball.y = canvas.height / 2;
-    ball.speed = INITIAL_BALL_SPEED;
-    ball.dx = INITIAL_BALL_SPEED;
-    ball.dy = INITIAL_BALL_SPEED * (Math.random() > 0.5 ? 1 : -1);
+    ball.speed = baseSpeed;
+    ball.dx = baseSpeed;
+    ball.dy = baseSpeed * (Math.random() > 0.5 ? 1 : -1);
 
     paddle.y = canvas.height / 2 - PADDLE_HEIGHT / 2;
     comPaddle.y = canvas.height / 2 - PADDLE_HEIGHT / 2;
@@ -398,16 +406,26 @@ function update() {
         // COM Paddle collision
         if (ball.x + ball.radius > comPaddle.x &&
             ball.y > comPaddle.y && ball.y < comPaddle.y + comPaddle.height) {
+
+            // Base speed increase
+            baseSpeed += SPEED_INCREMENT;
+
+            // Temporary strike multiplier (quadratic)
+            let relativeIntersectY = (comPaddle.y + (comPaddle.height / 2)) - ball.y;
+            let normalizedRelativeIntersectionY = (relativeIntersectY / (comPaddle.height / 2));
+            let strikeMultiplier = 1 + 0.6 * Math.pow(normalizedRelativeIntersectionY, 2); // 1.0 to 1.6
+
+            currentBallSpeed = baseSpeed * strikeMultiplier;
+
             ball.dx *= -1;
             ball.x = comPaddle.x - ball.radius;
-            ball.speed += SPEED_INCREMENT;
 
             // Adjust angle
             let collidePoint = (ball.y - (comPaddle.y + comPaddle.height / 2));
             collidePoint = collidePoint / (comPaddle.height / 2);
             let angleRad = (Math.PI / 4) * collidePoint;
-            ball.dx = -ball.speed * Math.cos(angleRad);
-            ball.dy = ball.speed * Math.sin(angleRad);
+            ball.dx = -currentBallSpeed * Math.cos(angleRad);
+            ball.dy = currentBallSpeed * Math.sin(angleRad);
         }
 
         // COM Score (Player Misses)
@@ -422,16 +440,25 @@ function update() {
     if (ball.x - ball.radius < paddle.x + paddle.width &&
         ball.y > paddle.y && ball.y < paddle.y + paddle.height) {
 
+        // Base speed increase
+        baseSpeed += SPEED_INCREMENT;
+
+        // Temporary strike multiplier (quadratic)
+        let relativeIntersectY = (paddle.y + (paddle.height / 2)) - ball.y;
+        let normalizedRelativeIntersectionY = (relativeIntersectY / (paddle.height / 2));
+        let strikeMultiplier = 1 + 0.6 * Math.pow(normalizedRelativeIntersectionY, 2); // 1.0 to 1.6
+
+        currentBallSpeed = baseSpeed * strikeMultiplier;
+
         ball.dx *= -1;
         ball.x = paddle.x + paddle.width + ball.radius;
-        ball.speed += SPEED_INCREMENT;
 
         let collidePoint = (ball.y - (paddle.y + paddle.height / 2));
         collidePoint = collidePoint / (paddle.height / 2);
         let angleRad = (Math.PI / 4) * collidePoint;
 
-        ball.dx = ball.speed * Math.cos(angleRad);
-        ball.dy = ball.speed * Math.sin(angleRad);
+        ball.dx = currentBallSpeed * Math.cos(angleRad);
+        ball.dy = currentBallSpeed * Math.sin(angleRad);
 
         if (gameMode === 'wall') {
             score++;
@@ -454,18 +481,21 @@ function update() {
 function resetBall(target) {
     ball.x = canvas.width / 2;
     ball.y = canvas.height / 2;
-    ball.speed = INITIAL_BALL_SPEED;
+
+    // Reset speed to the stage's base speed (Stage 1: 4 -> Stage 5: 6)
+    baseSpeed = INITIAL_BALL_SPEED_BASE + (currentLevel * 0.5);
+    currentBallSpeed = baseSpeed;
 
     // Direction based on target or random
     if (target === 'player') {
-        ball.dx = -INITIAL_BALL_SPEED;
+        ball.dx = -currentBallSpeed;
     } else if (target === 'com') {
-        ball.dx = INITIAL_BALL_SPEED;
+        ball.dx = currentBallSpeed;
     } else {
-        ball.dx = (Math.random() > 0.5 ? 1 : -1) * INITIAL_BALL_SPEED;
+        ball.dx = (Math.random() > 0.5 ? 1 : -1) * currentBallSpeed;
     }
 
-    ball.dy = INITIAL_BALL_SPEED * (Math.random() > 0.5 ? 1 : -1);
+    ball.dy = currentBallSpeed * (Math.random() > 0.5 ? 1 : -1);
     reactionQueue = [];
     roundDelayTimer = ROUND_DELAY_FRAMES;
 }
